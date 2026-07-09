@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>限界しりとりシミュレータ</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+      font-family: 'Hiragino Kaku Gothic ProN', 'Meiryo', sans-serif;
+      background-color: #f4f7f6;
+      color: #333;
+      margin: 0;
+      padding: 10px;
+      text-align: center;
+      -webkit-text-size-adjust: 100%;
+      user-select: none;
+  }
+  input, select { user-select: auto; }
+  .container {
+      max-width: 100%; margin: 0 auto; background: #fff;
+      padding: 20px; border-radius: 15px; box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+  }
+  h1 { font-size: 1.5rem; color: #2c3e50; margin-top: 0; margin-bottom: 15px; }
+  .rule-btn {
+      background-color: #8e44ad; color: white; border: none;
+      padding: 10px 20px; border-radius: 20px; font-size: 1rem;
+      margin-bottom: 15px; cursor: pointer;
+  }
+  .setup-area {
+      background-color: #ecf0f1; padding: 20px; border-radius: 10px; margin-bottom: 20px;
+  }
+  .setup-area input {
+      font-size: 1.2rem; width: 70px; padding: 5px; text-align: right;
+      border: 1px solid #bdc3c7; border-radius: 5px;
+  }
+  .start-btn {
+      background-color: #27ae60; color: white; border: none;
+      padding: 15px 30px; font-size: 1.2rem; font-weight: bold;
+      border-radius: 8px; margin-top: 15px; width: 100%; max-width: 300px;
+  }
+  .game-area { display: none; }
+  .condition-display {
+      background-color: #fff3e0; border: 3px dashed #ff9800;
+      border-radius: 10px; padding: 15px; margin-bottom: 15px;
+  }
+  .word-length { font-size: 3.5rem; font-weight: bold; color: #e65100; margin: 0; }
+  .exact-length { color: #c0392b; text-decoration: underline; }
+  .pause-btn {
+      background-color: #f39c12; color: white; border: none;
+      width: 100%; font-size: 1.2rem; padding: 15px; border-radius: 8px;
+      margin-bottom: 20px; font-weight: bold;
+  }
+  .players { display: flex; flex-direction: column; gap: 15px; }
+  @media (min-width: 600px) {
+      .players { flex-direction: row; }
+  }
+  .player {
+      flex: 1; background-color: #fafafa; border: 4px solid #bdc3c7;
+      border-radius: 10px; padding: 15px; transition: all 0.2s;
+  }
+  .player.active {
+      border-color: #e74c3c; background-color: #fcebeb; transform: scale(1.02);
+  }
+  .player-name { font-size: 1.2rem; font-weight: bold; color: #34495e; margin-bottom: 5px; }
+  .time-display {
+      font-size: 3rem; font-family: monospace; font-weight: bold;
+      color: #2c3e50; margin-bottom: 15px;
+  }
+  .special-btn {
+      background-color: #9b59b6; color: white; border: none; width: 100%;
+      padding: 12px; font-size: 1.1rem; font-weight: bold; border-radius: 8px; margin-bottom: 10px; cursor: pointer;
+  }
+  .special-btn:active:not(:disabled) { opacity: 0.7; }
+  .special-btn:disabled { background-color: #bdc3c7; opacity: 0.8; cursor: not-allowed; }
+  .turn-btn {
+      background-color: #e74c3c; color: white; border: none; width: 100%;
+      padding: 20px; font-size: 1.3rem; font-weight: bold; border-radius: 8px; cursor: pointer;
+  }
+  .turn-btn:active:not(:disabled) { opacity: 0.8; }
+  .turn-btn:disabled { background-color: #bdc3c7; opacity: 0.6; cursor: not-allowed; }
+  .result-area {
+      display: none; background-color: #fff9c4; border: 3px solid #fbc02d;
+      padding: 20px; border-radius: 10px; margin-top: 20px;
+  }
+  .result-message { font-size: 1.8rem; color: #c62828; margin-bottom: 15px; }
+  .reset-btn {
+      background-color: #95a5a6; color: white; border: none;
+      padding: 12px 25px; font-size: 1.1rem; border-radius: 8px; cursor: pointer;
+  }
+  .abort-btn {
+      background-color: #7f8c8d; color: white; border: none; padding: 12px 25px;
+      font-size: 1.1rem; border-radius: 8px; margin-top: 25px; width: 80%; max-width: 300px; cursor: pointer;
+  }
+  .modal {
+      display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+      background-color: rgba(0,0,0,0.6); z-index: 999;
+  }
+  .modal-content {
+      background-color: #fff; margin: 10% auto; padding: 20px; width: 95%;
+      max-width: 500px; border-radius: 15px; text-align: left;
+      max-height: 85vh; overflow-y: auto;
+  }
+  .rule-list { padding-left: 20px; line-height: 1.6; font-size: 1.05rem; }
+  .rule-list li { margin-bottom: 8px; }
+  .modal-close-btn {
+      background-color: #7f8c8d; color: white; border: none; width: 100%;
+      padding: 12px; border-radius: 8px; margin-top: 10px; font-size: 1.1rem; cursor: pointer;
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+    <h1>限界しりとりシミュレータ</h1>
+    <button id="ruleBtn" class="rule-btn">📖 ルールを確認する</button>
+
+    <div class="setup-area" id="setupArea">
+        <label style="font-weight: bold; font-size: 1.2rem;">
+            持ち時間: <input type="number" id="timeInput" value="3" min="1" max="60" inputmode="numeric"> 分
+        </label>
+        <br><br>
+        
+        <div style="text-align: left; max-width: 400px; margin: 0 auto; background: #fff; padding: 15px; border-radius: 10px; border: 1px solid #bdc3c7;">
+            <label style="font-weight: bold; font-size: 1.1rem; display: block; margin-bottom: 8px;">
+                🌟 特殊ルールの選択:
+            </label>
+            <select id="specialRule" style="width: 100%; font-size: 1.1rem; padding: 8px; border-radius: 5px; margin-bottom: 12px; border: 1px solid #7f8c8d; background-color: #f9f9f9;">
+                <option value="none">なし（通常ルール）</option>
+                <option value="pass">パス</option>
+                <option value="n_mawashi">ん廻し</option>
+                <option value="reduce">文字数減らし（借金）</option>
+                <option value="no_small">小文字禁止</option>
+                <option value="fixed_length">お題固定</option>
+            </select>
+            <div id="specialRuleDesc" style="font-size: 0.95rem; color: #34495e; min-height: 5em; line-height: 1.4; white-space: pre-wrap;">特殊ルールは適用されません。通常の限界しりとりをプレイします。</div>
+        </div>
+
+        <button id="startBtn" class="start-btn">ゲームスタート！</button>
+    </div>
+
+    <div class="game-area" id="gameArea">
+        <div class="condition-display">
+            <div style="font-size: 1rem; font-weight: bold; color: #7f8c8d;">次はこの文字数で答えて！</div>
+            <div class="word-length" id="wordLengthDisplay">--文字</div>
+            <div id="specialIndicator" style="display: none; margin-top: 10px; font-weight: bold; color: #c0392b; background: #fadbd8; padding: 8px; border-radius: 5px;"></div>
+        </div>
+
+        <button id="pauseBtn" class="pause-btn">一時停止（判定タイム）</button>
+
+        <div class="players">
+            <div class="player" id="player1Box">
+                <div class="player-name">プレイヤー 1</div>
+                <div class="time-display" id="time1">00:00.0</div>
+                <button id="p1SpecialBtn" class="special-btn" style="display: none;">特殊ルールを使う</button>
+                <button id="btn1" class="turn-btn">しりとり完了！<br>（相手の番へ）</button>
+            </div>
+            
+            <div class="player" id="player2Box">
+                <div class="player-name">プレイヤー 2</div>
+                <div class="time-display" id="time2">00:00.0</div>
+                <button id="p2SpecialBtn" class="special-btn" style="display: none;">特殊ルールを使う</button>
+                <button id="btn2" class="turn-btn">しりとり完了！<br>（相手の番へ）</button>
+            </div>
+        </div>
+
+        <div class="result-area" id="resultArea">
+            <h2 class="result-message" id="resultMessage">プレイヤー〇の勝利！</h2>
+            <button id="resetResultBtn" class="reset-btn">最初からやり直す</button>
+        </div>
+        
+        <button id="abortBtn" class="abort-btn">🔄 途中でやり直す</button>
+    </div>
+</div>
+
+<div id="ruleModal" class="modal">
+    <div class="modal-content">
+        <h2 style="margin-top:0; border-bottom:2px solid #3498db; padding-bottom:5px;">ルール</h2>
+        <ul class="rule-list">
+            <li>指定された<strong>文字数</strong>で答えます。（11は11文字以上）</li>
+            <li>濁点、小文字（ゃゅょっ等）、伸ばし棒（ー）も1文字と数えます。</li>
+            <li><strong>小文字</strong>で終わる場合は、その文字から次の言葉を始めます。</li>
+            <li><strong>伸ばし棒（ー）</strong>で終わる場合は、伸ばし棒の<strong>前の文字</strong>から次の言葉を始めます。</li>
+            <li><strong>特殊ルール</strong>を選んだ場合、1ゲームにつき各プレイヤー1回だけ特殊ボタンを使用できます。</li>
+            <li><strong>「ん」</strong>で終わる、または<strong>同じ言葉</strong>を言うと負けです。</li>
+        </ul>
+        <button id="closeRuleBtn" class="modal-close-btn">閉じる</button>
+    </div>
+</div>
+
+<div id="reduceModal" class="modal">
+    <div class="modal-content" style="text-align: center;">
+        <h3 style="margin-top:0; color: #2c3e50;">何文字減らしますか？</h3>
+        <p style="font-size: 0.95rem; color: #e74c3c; font-weight: bold; margin-bottom: 20px;">
+            ※ここで減らした分は、<br>次の自分の番でプラスされます！
+        </p>
+        
+        <select id="reduceInput" style="font-size: 1.5rem; width: 140px; text-align: center; margin-bottom: 15px; border: 2px solid #bdc3c7; border-radius: 8px; padding: 5px; background-color: #f9f9f9;">
+            <option value="1">1文字</option>
+            <option value="2">2文字</option>
+            <option value="3">3文字</option>
+            <option value="4">4文字</option>
+            <option value="5">5文字</option>
+            <option value="6">6文字</option>
+            <option value="7">7文字</option>
+            <option value="8">8文字</option>
+            <option value="9">9文字</option>
+            <option value="10">10文字</option>
+        </select>
+        
+        <br>
+        <button id="reduceSubmitBtn" class="start-btn" style="margin-top: 10px; padding: 12px 20px;">決定</button>
+        <button id="reduceCancelBtn" class="reset-btn" style="margin-top: 15px; padding: 12px 20px; width: 100%; max-width: 300px;">キャンセル</button>
+    </div>
+</div>
+
+<script>
+    let initialTimeMs, time1Ms, time2Ms, activePlayer = 0;
+    let timerInterval = null, lastTick = 0, isPaused = false;
+    
+    // 文字数・特殊ルールの管理変数
+    let currentLength = 0;
+    let isAtLeast = false;
+    let currentSpecialRule = "none";
+    let p1SpecialUsed = false;
+    let p2SpecialUsed = false;
+    
+    // 文字数減らし（借金）用
+    let p1Debt = 0;
+    let p2Debt = 0;
+    let pendingReducePlayer = 0;
+
+    // 小文字禁止・お題固定用
+    let noSmallTargetPlayer = 0;
+    
+    let isPendingFixedLength = false; 
+    let fixedLengthTargetPlayer = 0;  
+    let fixedLengthIsAtLeast = false; 
+    let fixedLengthTurns = 0;         
+    let fixedLengthValue = 0;         
+
+    const ruleDescriptions = {
+        none: "特殊ルールは適用されません。通常の限界しりとりをプレイします。",
+        pass: "【パス】\n各プレイヤー1試合につき1回だけ使えます。\n指定された文字数を再抽選し、強制的に相手のターンにします（自分のターンをスキップします）。",
+        n_mawashi: "【ん廻し】\n各プレイヤー1試合につき1回だけ使えます。\n「ん」で終わる言葉を言っても負けになりません。\n（※相手は「ん」の直前の文字から始めます。例：みかん→「か」から）",
+        reduce: "【文字数減らし（借金）】\n1試合に1回だけ使えます。\n任意の文字数を現在のお題から減らします。\n⚠️ 減らした文字数は「次の自分の番」に加算されます！\n※本来のお題が10文字以下で、借金により合計11文字を超えた場合、「11文字以上」ではなく「ピッタリその文字数（限定）」を要求されます。",
+        no_small: "【小文字禁止】\n各プレイヤー1試合につき1回だけ使えます。\n発動すると、次の相手のターンのみ「小文字（ゃゅょっ等）」と「伸ばし棒（ー）」の使用が禁止されます。",
+        fixed_length: "【お題固定】\n各プレイヤー1試合につき1回だけ使えます。\n発動した自分には影響せず、「相手のターン」のみ、次に出題された文字数が3回連続で固定されます。"
+    };
+
+    function updateRuleDesc() {
+        const val = document.getElementById('specialRule').value;
+        document.getElementById('specialRuleDesc').textContent = ruleDescriptions[val];
+    }
+
+    function formatTime(ms) {
+        if (ms <= 0) return "00:00.0";
+        let totalDeci = Math.floor(ms / 100);
+        let m = Math.floor(totalDeci / 600);
+        let s = Math.floor((totalDeci % 600) / 10);
+        let d = totalDeci % 10;
+        return String(m).padStart(2, '0') + ":" + String(s).padStart(2, '0') + "." + d;
+    }
+
+    function displayWordLength() {
+        const displayElement = document.getElementById('wordLengthDisplay');
+        displayElement.classList.remove('exact-length');
+
+        if (isAtLeast) {
+            displayElement.textContent = currentLength + "文字以上";
+        } else {
+            if (currentLength >= 11) {
+                displayElement.textContent = currentLength + "文字限定";
+                displayElement.classList.add('exact-length');
+            } else {
+                displayElement.textContent = currentLength + "文字";
+            }
+        }
+    }
+
+    function generateWordLength(player) {
+        let len = 0;
+        let debt = (player === 1) ? p1Debt : p2Debt;
+        let isFixedTurn = false;
+        const ind = document.getElementById('specialIndicator');
+        ind.style.display = "none";
+        let msg = "";
+
+        // お題固定の処理（ターゲットに指定された相手プレイヤーのみ適用）
+        if (player === fixedLengthTargetPlayer && fixedLengthTurns > 0 && !isPendingFixedLength) {
+            isFixedTurn = true;
+            currentLength = fixedLengthValue;
+            isAtLeast = fixedLengthIsAtLeast;
+            fixedLengthTurns--; // 対象プレイヤーのターンだけ消費
+            
+            if (fixedLengthTurns > 0) {
+                msg = `🔒 <b>お題固定中！</b><br>（あなたの固定残り: あと${fixedLengthTurns}回）`;
+            } else {
+                msg = `🔒 <b>お題固定中！</b><br>（あなたの固定はこれで最後です）`;
+            }
+        } else {
+            // 通常の抽選（または発動した本人のターン）
+            len = Math.floor(Math.random() * 10) + 2;
+            isAtLeast = (len === 11);
+            currentLength = len + debt;
+
+            // お題固定が予約されており、かつターゲット（相手）の最初のターンの場合
+            if (isPendingFixedLength && player === fixedLengthTargetPlayer) {
+                isPendingFixedLength = false;
+                fixedLengthValue = currentLength;
+                fixedLengthIsAtLeast = isAtLeast;
+                fixedLengthTurns = 2; // 今回を含めて3回なので、残りは2回
+                msg = `🔒 <b>お題固定開始！</b><br>あなたはこの文字数であと2回戦うことになります。`;
+            }
+        }
+        
+        displayWordLength();
+
+        // 整理されたメッセージの表示ロジック（排他的なのでルールごとのメッセージのみ表示）
+        if (debt > 0 && !isFixedTurn) {
+            msg = `⚠️ <b>借金返済！</b> (+${debt}文字)`;
+        }
+
+        if (isPendingFixedLength && player !== fixedLengthTargetPlayer) {
+            msg = `🔒 <b>お題固定予約！</b><br>次に相手が出された文字数で、相手のターンが3回分固定されます！`;
+        } else if (fixedLengthTargetPlayer !== 0 && player !== fixedLengthTargetPlayer) {
+            msg = `✨ <b>自分は影響を受けません！</b><br>（現在、相手に「${fixedLengthValue}文字」を押し付け中）`;
+        }
+
+        if (noSmallTargetPlayer === player) {
+            msg = "🚫 <b>小文字・伸ばし棒 禁止！</b>";
+            noSmallTargetPlayer = 0; // このターン限りで消費
+        }
+
+        if (msg !== "") {
+            ind.innerHTML = msg;
+            ind.style.display = "block";
+        }
+
+        // 最後の固定ターンが終わり、メッセージを表示した後に変数を完全リセット
+        if (fixedLengthTurns === 0 && !isPendingFixedLength && player === fixedLengthTargetPlayer) {
+             fixedLengthTargetPlayer = 0;
+             fixedLengthValue = 0;
+        }
+
+        // 借金の精算
+        if (player === 1) p1Debt = 0;
+        if (player === 2) p2Debt = 0;
+    }
+
+    function startGame() {
+        let minutes = parseInt(document.getElementById('timeInput').value, 10);
+        if (isNaN(minutes) || minutes <= 0) {
+            minutes = 3;
+            document.getElementById('timeInput').value = 3;
+        }
+        
+        if (timerInterval) clearInterval(timerInterval);
+        
+        time1Ms = time2Ms = minutes * 60 * 1000;
+        activePlayer = 1; 
+        isPaused = false;
+        currentSpecialRule = document.getElementById('specialRule').value;
+        
+        // 全変数のリセット
+        p1SpecialUsed = false; p2SpecialUsed = false;
+        p1Debt = 0; p2Debt = 0; pendingReducePlayer = 0;
+        noSmallTargetPlayer = 0; 
+        isPendingFixedLength = false; fixedLengthTargetPlayer = 0;
+        fixedLengthIsAtLeast = false; fixedLengthTurns = 0; fixedLengthValue = 0;
+
+        document.getElementById('time1').textContent = formatTime(time1Ms);
+        document.getElementById('time2').textContent = formatTime(time2Ms);
+
+        const s1 = document.getElementById('p1SpecialBtn');
+        const s2 = document.getElementById('p2SpecialBtn');
+        if (currentSpecialRule === "none") {
+            s1.style.display = "none";
+            s2.style.display = "none";
+        } else {
+            s1.style.display = "block";
+            s2.style.display = "block";
+            let btnText = "";
+            if(currentSpecialRule === "pass") btnText = "パスを使う";
+            if(currentSpecialRule === "n_mawashi") btnText = "ん廻しを使う";
+            if(currentSpecialRule === "reduce") btnText = "文字数減らしを使う";
+            if(currentSpecialRule === "no_small") btnText = "小文字禁止を使う";
+            if(currentSpecialRule === "fixed_length") btnText = "お題固定を使う";
+            s1.textContent = btnText;
+            s2.textContent = btnText;
+            s1.disabled = false;
+            s2.disabled = false;
+        }
+
+        const pBtn = document.getElementById('pauseBtn');
+        pBtn.textContent = "一時停止（判定タイム）";
+        pBtn.style.backgroundColor = "#f39c12";
+        pBtn.disabled = false;
+
+        document.getElementById('setupArea').style.display = 'none';
+        document.getElementById('ruleBtn').style.display = 'none';
+        document.getElementById('gameArea').style.display = 'block';
+        document.getElementById('resultArea').style.display = 'none';
+
+        generateWordLength(activePlayer);
+        updateUI();
+        
+        lastTick = Date.now();
+        timerInterval = setInterval(updateTimer, 100);
+    }
+
+    function updateTimer() {
+        if (isPaused) return;
+        const now = Date.now();
+        const delta = now - lastTick;
+        lastTick = now;
+
+        if (activePlayer === 1) {
+            time1Ms -= delta;
+            document.getElementById('time1').textContent = formatTime(time1Ms);
+            if (time1Ms <= 0) endGame(2);
+        } else if (activePlayer === 2) {
+            time2Ms -= delta;
+            document.getElementById('time2').textContent = formatTime(time2Ms);
+            if (time2Ms <= 0) endGame(1);
+        }
+    }
+
+    function switchTurn(nextPlayer) {
+        if (activePlayer === 0 || isPaused) return;
+        activePlayer = nextPlayer;
+        generateWordLength(activePlayer);
+        updateUI();
+    }
+
+    function togglePause() {
+        if (activePlayer === 0) return;
+        isPaused = !isPaused;
+        const pBtn = document.getElementById('pauseBtn');
+        
+        if (isPaused) {
+            clearInterval(timerInterval);
+            pBtn.textContent = "▶ ゲーム再開";
+            pBtn.style.backgroundColor = "#27ae60";
+        } else {
+            pBtn.textContent = "一時停止（判定タイム）";
+            pBtn.style.backgroundColor = "#f39c12";
+            lastTick = Date.now();
+            timerInterval = setInterval(updateTimer, 100);
+        }
+        updateUI();
+    }
+    
+    function useSpecial(player) {
+        if (player !== activePlayer || isPaused) return;
+        if (player === 1 && p1SpecialUsed) return;
+        if (player === 2 && p2SpecialUsed) return;
+
+        if (currentSpecialRule === "reduce") {
+            pendingReducePlayer = player;
+            document.getElementById('reduceInput').value = "1";
+            document.getElementById('reduceModal').style.display = "block";
+            return; 
+        }
+
+        markSpecialUsed(player);
+        const ind = document.getElementById('specialIndicator');
+
+        if (currentSpecialRule === "pass") {
+            switchTurn(activePlayer === 1 ? 2 : 1);
+        } else if (currentSpecialRule === "n_mawashi") {
+            ind.innerHTML = "🌟 <b>ん廻し発動中！</b><br>「ん」で終わってもOK！";
+            ind.style.display = "block";
+        } else if (currentSpecialRule === "no_small") {
+            noSmallTargetPlayer = (player === 1 ? 2 : 1);
+            ind.innerHTML = "🚫 <b>小文字禁止発動！</b><br>次の相手のターンは小文字・伸ばし棒禁止！";
+            ind.style.display = "block";
+        } else if (currentSpecialRule === "fixed_length") {
+            isPendingFixedLength = true;
+            fixedLengthTargetPlayer = (player === 1 ? 2 : 1); // ターゲット（相手）を設定
+            ind.innerHTML = "🔒 <b>お題固定予約！</b><br>次の相手のターンから、相手だけ3回同じ文字数になります。";
+            ind.style.display = "block";
+        }
+    }
+
+    function markSpecialUsed(player) {
+        if (player === 1) {
+            p1SpecialUsed = true;
+            const btn = document.getElementById('p1SpecialBtn');
+            btn.disabled = true;
+            btn.textContent = "使用済み";
+        } else {
+            p2SpecialUsed = true;
+            const btn = document.getElementById('p2SpecialBtn');
+            btn.disabled = true;
+            btn.textContent = "使用済み";
+        }
+    }
+
+    function submitReduce() {
+        let val = parseInt(document.getElementById('reduceInput').value, 10);
+        
+        if (currentLength - val < 1) {
+            val = currentLength - 1; 
+            if (val <= 0) {
+                alert("これ以上文字数を減らせません！");
+                return;
+            }
+            alert(`文字数は最低1文字必要なため、${val}文字だけ減らします。`);
+        }
+
+        document.getElementById('reduceModal').style.display = "none";
+        
+        let player = pendingReducePlayer;
+        markSpecialUsed(player);
+
+        if (player === 1) p1Debt = val;
+        else p2Debt = val;
+        
+        currentLength -= val;
+        displayWordLength();
+
+        const ind = document.getElementById('specialIndicator');
+        ind.innerHTML = `📉 <b>${val}文字減らしました！</b><br>（次の番で +${val} されます）`;
+        ind.style.display = "block";
+        
+        pendingReducePlayer = 0;
+    }
+
+    function cancelReduce() {
+        document.getElementById('reduceModal').style.display = "none";
+        pendingReducePlayer = 0;
+    }
+
+    function updateUI() {
+        const p1 = document.getElementById('player1Box');
+        const p2 = document.getElementById('player2Box');
+        const b1 = document.getElementById('btn1');
+        const b2 = document.getElementById('btn2');
+        const s1 = document.getElementById('p1SpecialBtn');
+        const s2 = document.getElementById('p2SpecialBtn');
+
+        if (activePlayer === 1) {
+            p1.classList.add('active'); p2.classList.remove('active');
+            b1.disabled = isPaused; b2.disabled = true;
+            if (currentSpecialRule !== "none") {
+                s1.disabled = isPaused || p1SpecialUsed;
+                s2.disabled = true;
+            }
+        } else if (activePlayer === 2) {
+            p2.classList.add('active'); p1.classList.remove('active');
+            b1.disabled = true; b2.disabled = isPaused;
+            if (currentSpecialRule !== "none") {
+                s1.disabled = true;
+                s2.disabled = isPaused || p2SpecialUsed;
+            }
+        }
+        if (isPaused) {
+            p1.style.opacity = "0.7"; p2.style.opacity = "0.7";
+        } else {
+            p1.style.opacity = "1"; p2.style.opacity = "1";
+        }
+    }
+
+    function endGame(winner) {
+        clearInterval(timerInterval);
+        activePlayer = 0;
+        document.getElementById('pauseBtn').disabled = true;
+        
+        document.getElementById('btn1').disabled = true;
+        document.getElementById('btn2').disabled = true;
+        document.getElementById('p1SpecialBtn').disabled = true;
+        document.getElementById('p2SpecialBtn').disabled = true;
+        
+        document.getElementById('reduceModal').style.display = "none";
+        
+        updateUI();
+        document.getElementById('time1').textContent = formatTime(time1Ms);
+        document.getElementById('time2').textContent = formatTime(time2Ms);
+        document.getElementById('resultMessage').textContent = "プレイヤー" + winner + " の勝利！";
+        document.getElementById('resultArea').style.display = 'block';
+    }
+
+    function resetGame() {
+        if (timerInterval) clearInterval(timerInterval);
+        isPaused = false;
+        activePlayer = 0;
+        
+        document.getElementById('setupArea').style.display = 'block';
+        document.getElementById('ruleBtn').style.display = 'inline-block';
+        document.getElementById('gameArea').style.display = 'none';
+        document.getElementById('reduceModal').style.display = "none";
+        
+        document.getElementById('player1Box').classList.remove('active');
+        document.getElementById('player2Box').classList.remove('active');
+        document.getElementById('player1Box').style.opacity = "1";
+        document.getElementById('player2Box').style.opacity = "1";
+        document.getElementById('specialIndicator').style.display = "none";
+    }
+
+    function openRules() { document.getElementById('ruleModal').style.display = 'block'; }
+    function closeRules() { document.getElementById('ruleModal').style.display = 'none'; }
+
+    document.addEventListener('DOMContentLoaded', function() {
+        document.getElementById('specialRule').addEventListener('change', updateRuleDesc);
+        document.getElementById('startBtn').addEventListener('click', startGame);
+        document.getElementById('ruleBtn').addEventListener('click', openRules);
+        document.getElementById('closeRuleBtn').addEventListener('click', closeRules);
+        document.getElementById('pauseBtn').addEventListener('click', togglePause);
+        document.getElementById('btn1').addEventListener('click', function() { switchTurn(2); });
+        document.getElementById('btn2').addEventListener('click', function() { switchTurn(1); });
+        document.getElementById('p1SpecialBtn').addEventListener('click', function() { useSpecial(1); });
+        document.getElementById('p2SpecialBtn').addEventListener('click', function() { useSpecial(2); });
+        document.getElementById('reduceSubmitBtn').addEventListener('click', submitReduce);
+        document.getElementById('reduceCancelBtn').addEventListener('click', cancelReduce);
+        document.getElementById('abortBtn').addEventListener('click', resetGame);
+        document.getElementById('resetResultBtn').addEventListener('click', resetGame);
+
+        window.addEventListener('click', function(event) {
+            const ruleModal = document.getElementById('ruleModal');
+            if (event.target === ruleModal) {
+                ruleModal.style.display = 'none';
+            }
+        });
+    });
+</script>
+
+</body>
+</html>
